@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเซ็นชื่อรับของ</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; text-align: center;}
+        canvas { border: 2px solid #000; touch-action: none; /* ป้องกันการเลื่อนหน้าจอเวลาเซ็น */ }
+        .form-group { margin-bottom: 10px; }
+        input { padding: 10px; width: 80%; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h2>เซ็นชื่อรับพัสดุ</h2>
+    
+    <div class="form-group">
+        <input type="text" id="tracking" placeholder="เลขพัสดุ (เช่น TH123456)">
+    </div>
+    <div class="form-group">
+        <input type="text" id="recipient" placeholder="ชื่อผู้รับ">
+    </div>
+
+    <canvas id="signature-pad" width="300" height="200"></canvas>
+    
+    <br><br>
+    <button onclick="clearPad()">ล้างลายเซ็น</button>
+    <button onclick="saveData()" style="background-color: #28a745; color: white;">ยืนยันรับของ</button>
+
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
+    
+    <script>
+        var canvas = document.getElementById('signature-pad');
+        var signaturePad = new SignaturePad(canvas);
+
+        function clearPad() {
+            signaturePad.clear();
+        }
+
+        function saveData() {
+            if (signaturePad.isEmpty()) {
+                alert("กรุณาเซ็นชื่อก่อนครับ");
+                return;
+            }
+
+            var tracking = document.getElementById('tracking').value;
+            var recipient = document.getElementById('recipient').value;
+            
+            // แปลงลายเซ็นเป็น Base64 String
+            var dataUrl = signaturePad.toDataURL('image/png');
+
+            // ส่งข้อมูลไปหา PHP
+            fetch('save_signature.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    tracking_number: tracking,
+                    recipient_name: recipient,
+                    signature_base64: dataUrl
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    alert('บันทึกสำเร็จ! ไฟล์ชื่อ: ' + data.file);
+                    clearPad();
+                    document.getElementById('tracking').value = '';
+                } else {
+                    alert('เกิดข้อผิดพลาด: ' + data.message);
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+    </script>
+</body>
+</html>
